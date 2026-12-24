@@ -11,6 +11,7 @@ export const metadata: Metadata = {
   description:
     "Play. Compete. Connect. Discover campus games, manage your team and track your match schedule at Xenesis.",
 };
+export const dynamic = "force-dynamic";
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">

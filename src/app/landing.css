@@ -1011,3 +1011,156 @@ footer small {
 .heroBtns .primary {
   box-shadow: 0 6px 30px #ff550027;
 }
+
+.heroSplit {
+  display: grid;
+  grid-template-columns: 1.15fr 0.85fr;
+  gap: 40px;
+  align-items: center;
+}
+.heroLoginCard {
+  background: rgba(18, 25, 43, 0.85);
+  backdrop-filter: blur(20px);
+  border: 1px solid rgba(139, 92, 246, 0.35);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  border-radius: 20px;
+  padding: 28px;
+  color: #fff;
+}
+.heroLoginCard h3 {
+  font-size: 1.65rem;
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+.heroLoginCard h3 span {
+  background: linear-gradient(135deg, #a78bfa 0%, #f97316 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+.heroLoginCard p {
+  font-size: 0.875rem;
+  color: #9ca3af;
+  margin-bottom: 20px;
+}
+.heroLoginCard form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.heroLoginCard label {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 0.82rem;
+  font-weight: 550;
+  color: #d1d5db;
+}
+.heroLoginCard input {
+  background: rgba(13, 20, 38, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 10px;
+  padding: 11px 14px 11px 40px;
+  color: #fff;
+  font-size: 0.9rem;
+  outline: none;
+  transition: border-color 0.2s;
+  width: 100%;
+}
+.heroLoginCard input:focus {
+  border-color: #f97316;
+  box-shadow: 0 0 0 3px rgba(249, 115, 22, 0.15);
+}
+.inputWithIcon {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.inputWithIcon svg {
+  position: absolute;
+  left: 13px;
+  color: #9ca3af;
+  pointer-events: none;
+}
+.inputWithIcon button.eyeBtn {
+  position: absolute;
+  right: 12px;
+  background: none;
+  border: none;
+  color: #9ca3af;
+  cursor: pointer;
+  padding: 0;
+  display: flex;
+  align-items: center;
+}
+.inputWithIcon button.eyeBtn:hover {
+  color: #fff;
+}
+.heroLoginCard button[type="submit"] {
+  background: linear-gradient(135deg, #f97316 0%, #8b5cf6 100%);
+  color: white;
+  font-weight: 650;
+  border-radius: 10px;
+  padding: 12px;
+  font-size: 0.95rem;
+  border: none;
+  cursor: pointer;
+  box-shadow: 0 8px 20px rgba(249, 115, 22, 0.3);
+  transition: opacity 0.2s, transform 0.1s;
+  margin-top: 4px;
+}
+.heroLoginCard button[type="submit"]:hover {
+  opacity: 0.92;
+  transform: translateY(-1px);
+}
+.quickAccessHero {
+  margin-top: 20px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  padding-top: 16px;
+}
+.quickAccessHero .title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: #f97316;
+  margin-bottom: 10px;
+}
+.quickAccessHero .grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+.quickAccessHero button {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 8px;
+  padding: 7px 4px;
+  font-size: 0.73rem;
+  color: #d1d5db;
+  font-weight: 600;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.quickAccessHero button:hover {
+  background: rgba(249, 115, 22, 0.18);
+  border-color: #f97316;
+  color: #fff;
+}
+@media (max-width: 1100px) {
+  .heroSplit {
+    grid-template-columns: 1fr;
+    gap: 36px;
+  }
+  .heroLoginCard {
+    max-width: 500px;
+    margin: 0 auto;
+    width: 100%;
+  }
+}

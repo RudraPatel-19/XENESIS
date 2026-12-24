@@ -18,8 +18,15 @@ import {
   Ticket,
   Mail,
   GraduationCap,
+  IdCard,
+  LockKeyhole,
+  Eye,
+  EyeOff,
+  Zap,
+  ShieldCheck,
 } from "lucide-react";
 import { categories, Day } from "@/types/xenesis";
+import { demoAccounts } from "@/data/mockStore";
 import {
   deadline,
   eventStart,
@@ -39,7 +46,17 @@ import {
 import { Count, Feed, Logo } from "./UI";
 import { useStore } from "./Store";
 
-const nav = ["Home", "Games", "About", "Schedule", "Contact"];
+const nav = [
+  "Home",
+  "About",
+  "Games",
+  "Tournaments",
+  "Schedule",
+  "Leaderboard",
+  "Results",
+  "FAQ",
+  "Contact",
+];
 function Navbar() {
   const [drawer, set] = useState(false),
     [active, activate] = useState("Home");
@@ -148,8 +165,14 @@ const slides = ["arena", "banner0", "banner1"];
 function Hero() {
   const {
     data: { user, settings },
+    auth,
   } = useStore();
   const [slide, setSlide] = useState(0);
+  const [showPass, setShowPass] = useState(false);
+  const [loginId, setLoginId] = useState("");
+  const [loginPass, setLoginPass] = useState("");
+  const [busy, setBusy] = useState(false);
+
   return (
     <section id="home" className={"hero slide" + slide}>
       <AnimatePresence initial={false}>
@@ -164,35 +187,99 @@ function Hero() {
         />
       </AnimatePresence>
       <div className="wrap heroInner">
-        <div className="college">
-          <GraduationCap size={19} />
-          LDRP Institute of Technology and Research <i /> Gandhinagar
+        <div className="heroSplit">
+          <div>
+            <div className="college">
+              <GraduationCap size={19} />
+              LDRP Institute of Technology and Research <i /> Gandhinagar
+            </div>
+            <h1 style={{ fontSize: "clamp(4.5rem, 6.8vw, 8.5rem)", margin: "18px 0 0 -0.015em" }}>
+              XENESIS
+            </h1>
+            <h2 style={{ color: "#ff8c40", letterSpacing: "0.18em", marginTop: "8px" }}>
+              WHERE CHAMPIONS ARE CREATED.
+            </h2>
+            <p style={{ marginTop: "12px" }}>
+              Compete. Connect. Conquer. Experience the next generation of campus esports across LDRP-ITR.
+            </p>
+            <div className="heroBtns">
+              <Link
+                href={user?.role === "student" ? "/student/games" : "/register"}
+                className="btn primary"
+              >
+                <Trophy size={19} />
+                Explore Tournaments
+              </Link>
+              <a href="#games" className="btn secondary">
+                <Gamepad2 size={21} />
+                Explore Games
+              </a>
+            </div>
+            <Countdown date={settings.date} />
+          </div>
+
+          <div className="heroLoginCard">
+            <h3>
+              Welcome <span style={{ background: "linear-gradient(135deg, #a78bfa 0%, #f97316 100%)", WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" }}>Back!</span>
+            </h3>
+            <p>Log in to your XENESIS account</p>
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                setBusy(true);
+                await auth({ type: "login", login: loginId, password: loginPass });
+                setBusy(false);
+              }}
+            >
+              <label>
+                Enrollment, ID or email
+                <div className="inputWithIcon">
+                  <IdCard size={18} />
+                  <input
+                    type="text"
+                    value={loginId}
+                    onChange={(e) => setLoginId(e.target.value)}
+                    placeholder="22BECE30142 or email"
+                    required
+                  />
+                </div>
+              </label>
+              <label>
+                Password
+                <div className="inputWithIcon">
+                  <LockKeyhole size={18} />
+                  <input
+                    type={showPass ? "text" : "password"}
+                    value={loginPass}
+                    onChange={(e) => setLoginPass(e.target.value)}
+                    placeholder="Enter your password"
+                    required
+                  />
+                  <button
+                    type="button"
+                    className="eyeBtn"
+                    onClick={() => setShowPass(!showPass)}
+                    aria-label="Toggle password visibility"
+                  >
+                    {showPass ? <EyeOff size={16} /> : <Eye size={16} />}
+                  </button>
+                </div>
+              </label>
+              <button type="submit" disabled={busy}>
+                {busy ? "Signing in..." : "Log In →"}
+              </button>
+            </form>
+            <div style={{ marginTop: "14px", textAlign: "center", fontSize: "0.83rem" }}>
+              <span style={{ color: "#9ca3af" }}>New to XENESIS? </span>
+              <Link href="/register" style={{ color: "#ff8c40", fontWeight: "650" }}>
+                Register now →
+              </Link>
+            </div>
+
+            </div>
         </div>
-        <h1>
-          ENTER THE
-          <br />
-          <em>ARENA.</em>
-        </h1>
-        <h2>PLAY BEYOND LIMITS.</h2>
-        <p>
-          One campus. Countless challenges. Unforgettable
-          <br className="descriptionBreak" /> experiences. Welcome to Xenesis.
-        </p>
-        <div className="heroBtns">
-          <Link
-            href={user?.role === "student" ? "/student/games" : "/register"}
-            className="btn primary"
-          >
-            <Trophy size={19} />
-            Register Now
-          </Link>
-          <a href="#games" className="btn secondary">
-            <Gamepad2 size={21} />
-            Explore Games
-          </a>
-        </div>
-        <Countdown date={settings.date} />
-        <div className="slides">
+
+        <div className="slides" style={{ position: "relative", marginTop: "30px", justifyContent: "flex-end" }}>
           <div className="indicators">
             {slides.map((s, i) => (
               <button
@@ -364,7 +451,7 @@ export default function Home() {
             </div>
           </section>
         </div>
-        <section className="homeBlock wrap">
+        <section id="tournaments" className="homeBlock wrap">
           <SectionTitle first="Featured" accent="Tournaments" />
           <div className="featureGrid">
             {featured.map((g) => (
@@ -443,12 +530,12 @@ export default function Home() {
             </div>
           </section>
         </div>
-        <section className="wrap homeBlock news">
-          <div>
+        <section id="results" className="wrap homeBlock news">
+          <div id="leaderboard">
             <SectionTitle first="Live" accent="Announcements" />
             <Feed />
           </div>
-          <div>
+          <div id="faq">
             <SectionTitle first="Event" accent="FAQ" />
             <FAQ />
           </div>

@@ -26,7 +26,46 @@ interface Store {
   notify: (message: string, error?: boolean) => void;
 }
 const Context = createContext<Store | null>(null);
-export const useStore = () => useContext(Context)!;
+export const useStore = () => {
+  if (typeof window === "undefined") {
+    return {
+      data: {
+        user: undefined,
+        settings: { isSiteLive: true, isRegistrationOpen: true },
+        games: [],
+        registrations: [],
+        coupons: [],
+        payments: [],
+        organizers: [],
+        students: [],
+        historicalPayments: [],
+      } as unknown as Snapshot,
+      run: async () => false,
+      auth: async () => {},
+      notify: () => {},
+    };
+  }
+  const ctx = useContext(Context);
+  if (!ctx) {
+    return {
+      data: {
+        user: undefined,
+        settings: { isSiteLive: true, isRegistrationOpen: true },
+        games: [],
+        registrations: [],
+        coupons: [],
+        payments: [],
+        organizers: [],
+        students: [],
+        historicalPayments: [],
+      } as unknown as Snapshot,
+      run: async () => false,
+      auth: async () => {},
+      notify: () => {},
+    };
+  }
+  return ctx;
+};
 export function Provider({ children }: { children: ReactNode }) {
   const [data, set] = useState<Snapshot>(),
     [failure, fail] = useState(false);

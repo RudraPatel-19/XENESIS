@@ -11,7 +11,24 @@ import {
   Ticket,
   Users,
   Wallet,
+  Calendar,
+  Filter,
+  X,
 } from "lucide-react";
+import {
+  ResponsiveContainer,
+  AreaChart,
+  Area,
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  Tooltip,
+  CartesianGrid,
+  PieChart,
+  Pie,
+  Cell,
+} from "recharts";
 import { categories } from "@/types/xenesis";
 import {
   playerCount,
@@ -36,53 +53,101 @@ export function Analytics({
   const { registrations: rows, games, accounts, coupons, settings } = data;
   const teachers = data.user?.role === "teacher";
   const students = accounts.filter((a) => a.role === "student");
-  const teams = rows.filter((r) => r.squad);
+
+  // Date range filter state
+  const [startDate, setStartDate] = useState("");
+  const [endDate, setEndDate] = useState("");
+
+  const filteredRows = rows.filter((r) => {
+    const d = new Date(new Date(r.date).getTime() + 19800000)
+      .toISOString()
+      .slice(0, 10);
+    if (startDate && d < startDate) return false;
+    if (endDate && d > endDate) return false;
+    return true;
+  });
+
   const ledger = [...rows, ...data.historicalPayments];
-  const paid = ledger.filter((r) => r.payment === "Paid");
+  const filteredLedger = ledger.filter((r) => {
+    const d = new Date(new Date(r.date).getTime() + 19800000)
+      .toISOString()
+      .slice(0, 10);
+    if (startDate && d < startDate) return false;
+    if (endDate && d > endDate) return false;
+    return true;
+  });
+
+  const paid = filteredLedger.filter((r) => r.payment === "Paid");
   const online = paid.filter((r) => r.method === "Online");
   const revenue = paid.reduce((n, r) => n + r.amount, 0);
-  const pending = rows.filter((r) => r.payment === "Pending");
-  const participants = rows.reduce((n, r) => n + r.players.length + 1, 0);
-  const totals = games.slice().sort((a, b) => b.filled - a.filled);
+  const pending = filteredRows.filter((r) => r.payment === "Pending");
+  const participants = filteredRows.reduce(
+    (n, r) => n + r.players.length + 1,
+    0,
+  );
+  const teams = filteredRows.filter((r) => r.squad);
+
   const byDay: Record<string, number> = {};
-  rows.forEach((r) => {
+  filteredRows.forEach((r) => {
     const key = new Date(new Date(r.date).getTime() + 19800000)
       .toISOString()
       .slice(0, 10);
     byDay[key] = (byDay[key] || 0) + 1;
   });
-  const dates = Object.keys(byDay).sort().slice(-12);
-  const maximum = Math.max(1, ...Object.values(byDay));
-  const points = dates
-    .map((d, i) =>
-      [
-        dates.length === 1 ? 250 : (i * 500) / (dates.length - 1),
-        162 - (146 * byDay[d]) / maximum,
-      ].join(","),
-    )
-    .join(" ");
+  const dates = Object.keys(byDay).sort();
+
+  const trendData = dates.map((d) => ({
+    date: shortDate(d).slice(0, -5),
+    fullDate: d,
+    entries: byDay[d],
+  }));
+
+  const colors = ["#f97316", "#a855f7", "#10b981", "#f9bc63"];
   const split = categories.map((c) => ({
     name: c,
-    value: games
-      .filter((g) => g.category === c)
-      .reduce((n, g) => n + g.filled, 0),
+    value: filteredRows
+      .filter((r) => games.find((g) => g.id === r.gameId)?.category === c)
+      .length,
   }));
-  const colors = ["#f97316", "#a855f7", "#10b981", "#f9bc63"];
-  let offset = 0;
-  const gradient = split
-    .map(({ value }, i) => {
-      const a = offset;
-      offset += (100 * value) / Math.max(1, rows.length);
-      return colors[i] + " " + a + "% " + offset + "%";
-    })
-    .join(",");
+
+  const categoryData = split.map((c, i) => ({
+    name: c.name,
+    value: c.value,
+    color: colors[i % colors.length],
+  }));
+
+  const gameCounts: Record<string, number> = {};
+  filteredRows.forEach((r) => {
+    gameCounts[r.gameId] = (gameCounts[r.gameId] || 0) + 1;
+  });
+
+  const totals = games
+    .slice()
+    .sort(
+      (a, b) => (gameCounts[b.id] || 0) - (gameCounts[a.id] || 0),
+    );
+
+  const gameChartData = totals.slice(0, 8).map((g) => ({
+    name: g.name.length > 14 ? g.name.slice(0, 14) + "..." : g.name,
+    fullName: g.name,
+    registrations: gameCounts[g.id] || 0,
+    capacity: g.capacity,
+  }));
+
+  const deptData = Array.from(new Set(students.map((s) => s.department))).map(
+    (d) => ({
+      department: d,
+      students: students.filter((s) => s.department === d).length,
+    }),
+  );
+
   const [working, work] = useState("");
   if (page === "reports") {
     const reports = [
       {
         name: "Registration roster",
         desc: "Player details, squads and payment status",
-        get: () => rosterRows(data, rows),
+        get: () => rosterRows(data, filteredRows),
       },
       {
         name: "Participation by game",
@@ -93,10 +158,11 @@ export function Analytics({
             g.name,
             g.category,
             g.capacity,
-            g.filled,
-            playerCount(rows, g.id),
-            rows.filter((r) => r.gameId === g.id && r.status === "Confirmed")
-              .length,
+            gameCounts[g.id] || 0,
+            playerCount(filteredRows, g.id),
+            filteredRows.filter(
+              (r) => r.gameId === g.id && r.status === "Confirmed",
+            ).length,
           ]),
         ],
       },
@@ -121,7 +187,7 @@ export function Analytics({
             "Status",
             "Date",
           ],
-          ...ledger.map((r) => [
+          ...filteredLedger.map((r) => [
             r.id,
             r.studentId,
             r.captain,
@@ -189,6 +255,7 @@ export function Analytics({
       </>
     );
   }
+
   const analysis = page === "analytics";
   return (
     <>
@@ -204,12 +271,53 @@ export function Analytics({
           Reports
         </Link>
       </PageTitle>
+
+      {/* Date Range Filter Bar */}
+      <div className="panel pad mb-6 flex flex-wrap items-center justify-between gap-4">
+        <div className="flex items-center gap-2">
+          <Filter size={18} className="text-[#ff781e]" />
+          <span className="font-bold text-sm text-white">Date Range Filter:</span>
+        </div>
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="flex items-center gap-2">
+            <span className="text-xs text-gray-400">From:</span>
+            <input
+              type="date"
+              className="bg-[#141821] border border-[rgba(255,255,255,0.12)] rounded px-3 py-1.5 text-sm text-white focus:outline-none focus:border-[#ff781e]"
+              value={startDate}
+              onChange={(e) => setStartDate(e.target.value)}
+            />
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="text-xs text-gray-400">To:</span>
+            <input
+              type="date"
+              className="bg-[#141821] border border-[rgba(255,255,255,0.12)] rounded px-3 py-1.5 text-sm text-white focus:outline-none focus:border-[#ff781e]"
+              value={endDate}
+              onChange={(e) => setEndDate(e.target.value)}
+            />
+          </div>
+          {(startDate || endDate) && (
+            <button
+              onClick={() => {
+                setStartDate("");
+                setEndDate("");
+              }}
+              className="btn secondary small flex items-center gap-1 text-xs"
+              title="Clear date filter"
+            >
+              <X size={14} /> Clear
+            </button>
+          )}
+        </div>
+      </div>
+
       <div className="stats">
         <StatCard icon={Users} label="Total students" value={students.length} />
         <StatCard
           icon={Receipt}
           label="Registrations"
-          value={rows.length}
+          value={filteredRows.length}
           hint={participants.toLocaleString("en-IN") + " player entries"}
         />
         <StatCard icon={Gamepad2} label="Games" value={games.length} />
@@ -252,145 +360,177 @@ export function Analytics({
           </>
         )}
       </div>
-      <div className="dual charts">
-        <section className="panel pad">
+
+      {/* Recharts Visual Graphs */}
+      <div className="dual charts mt-6">
+        <section className="panel pad" style={{ minHeight: 380 }}>
           <h2 className="panelTitle">Registration trend</h2>
-          <p className="text-sm mt-1">Entries by registration date · IST</p>
-          <svg
-            className="lineChart"
-            viewBox="-6 -4 512 175"
-            role="img"
-            aria-label={dates.map((d) => d + " " + byDay[d]).join(", ")}
-          >
-            <defs>
-              <linearGradient id="fill" x1="0" x2="0" y1="0" y2="1">
-                <stop stopColor="#ff5500" stopOpacity=".38" />
-                <stop offset="100%" stopColor="#ff5500" stopOpacity="0" />
-              </linearGradient>
-            </defs>
-            {[15, 64, 113, 162].map((y) => (
-              <path
-                d={"M0 " + y + "H500"}
-                key={y}
-                stroke="#32343d"
-                strokeDasharray="5 5"
-              />
-            ))}
-            <polygon
-              points={"0,162 " + points + " 500,162"}
-              fill="url(#fill)"
-            />
-            <polyline
-              points={points}
-              fill="none"
-              stroke="#ff781e"
-              strokeLinejoin="round"
-              strokeWidth={3}
-            />
-            {points.split(" ").map((p, i) => (
-              <circle
-                key={p}
-                cx={p.split(",")[0]}
-                cy={p.split(",")[1]}
-                r="4.5"
-                fill="#ffab70"
-              >
-                <title>
-                  {dates[i]} · {byDay[dates[i]]} entries
-                </title>
-              </circle>
-            ))}
-          </svg>
-          <div className="chartLegend">
-            {dates
-              .filter((_, i) => i % 3 === 0 || i === dates.length - 1)
-              .map((d) => (
-                <small key={d}>
-                  {shortDate(d).slice(0, -5)}
-                  <b>{byDay[d]}</b>
-                </small>
-              ))}
+          <p className="text-sm mt-1 text-gray-400">
+            {startDate || endDate
+              ? `Filtered entries (${startDate || "Start"} to ${endDate || "End"})`
+              : "Entries by registration date · IST"}
+          </p>
+          <div className="w-full h-72 mt-4">
+            {trendData.length > 0 ? (
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={trendData}>
+                  <defs>
+                    <linearGradient id="colorEntries" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#ff5500" stopOpacity={0.4} />
+                      <stop offset="95%" stopColor="#ff5500" stopOpacity={0} />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#2a2e39" />
+                  <XAxis dataKey="date" stroke="#9ca3af" fontSize={12} />
+                  <YAxis stroke="#9ca3af" fontSize={12} allowDecimals={false} />
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: "#141821",
+                      border: "1px solid rgba(255,255,255,0.1)",
+                      borderRadius: "8px",
+                      color: "#f4f4f6",
+                    }}
+                  />
+                  <Area
+                    type="monotone"
+                    dataKey="entries"
+                    stroke="#ff781e"
+                    strokeWidth={3}
+                    fillOpacity={1}
+                    fill="url(#colorEntries)"
+                  />
+                </AreaChart>
+              </ResponsiveContainer>
+            ) : (
+              <div className="h-full flex items-center justify-center text-gray-400 text-sm">
+                No registrations found in the selected date range.
+              </div>
+            )}
           </div>
         </section>
-        <section className="panel pad">
+
+        <section className="panel pad" style={{ minHeight: 380 }}>
           <h2 className="panelTitle">Registrations by category</h2>
-          <div className="donutBox">
-            <div
-              className="donut"
-              style={{ background: "conic-gradient(" + gradient + ")" }}
-            >
-              <b>{rows.length}</b>
-            </div>
-            <div>
-              {split.map((c, i) => (
-                <div key={c.name} className="keyRow">
-                  <i style={{ background: colors[i] }} />
-                  {c.name}
-                  <b>{c.value}</b>
-                </div>
-              ))}
-            </div>
+          <p className="text-sm mt-1 text-gray-400">Distribution across event genres</p>
+          <div className="w-full h-72 mt-4">
+            {categoryData.some((c) => c.value > 0) ? (
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie
+                    data={categoryData}
+                    cx="50%"
+                    cy="50%"
+                    innerRadius={65}
+                    outerRadius={95}
+                    paddingAngle={4}
+                    dataKey="value"
+                    label={({ name, percent }) =>
+                      `${name} (${(((percent ?? 0)) * 100).toFixed(0)}%)`
+                    }
+                  >
+                    {categoryData.map((entry, index) => (
+                      <Cell key={`cell-${index}`} fill={entry.color} />
+                    ))}
+                  </Pie>
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: "#141821",
+                      border: "1px solid rgba(255,255,255,0.1)",
+                      borderRadius: "8px",
+                      color: "#f4f4f6",
+                    }}
+                  />
+                </PieChart>
+              </ResponsiveContainer>
+            ) : (
+              <div className="h-full flex items-center justify-center text-gray-400 text-sm">
+                No category data for this date range.
+              </div>
+            )}
           </div>
         </section>
       </div>
-      <div className="dual">
-        <section className="panel pad">
-          <h2 className="panelTitle mb-5">
-            {analysis ? "Game occupancy" : "Most popular games"}
+
+      <div className="dual mt-6">
+        <section className="panel pad" style={{ minHeight: 380 }}>
+          <h2 className="panelTitle mb-2">
+            {analysis ? "Game occupancy & entries" : "Top games by registrations"}
           </h2>
-          {totals.slice(0, analysis ? undefined : 5).map((g) => (
-            <div className="barRow" key={g.id}>
-              <div>
-                {g.name}
-                <small>
-                  {g.filled}/{g.capacity}
-                </small>
-              </div>
-              <div className="progress">
-                <div style={{ width: (g.filled / g.capacity) * 100 + "%" }} />
-              </div>
-            </div>
-          ))}
+          <p className="text-sm text-gray-400 mb-4">Filtered entries vs capacity</p>
+          <div className="w-full h-72">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart
+                data={gameChartData}
+                layout="vertical"
+                margin={{ top: 5, right: 30, left: 20, bottom: 5 }}
+              >
+                <CartesianGrid strokeDasharray="3 3" stroke="#2a2e39" />
+                <XAxis type="number" stroke="#9ca3af" fontSize={12} allowDecimals={false} />
+                <YAxis dataKey="name" type="category" stroke="#9ca3af" fontSize={12} width={100} />
+                <Tooltip
+                  contentStyle={{
+                    backgroundColor: "#141821",
+                    border: "1px solid rgba(255,255,255,0.1)",
+                    borderRadius: "8px",
+                    color: "#f4f4f6",
+                  }}
+                />
+                <Bar dataKey="registrations" fill="#ff781e" radius={[0, 4, 4, 0]} name="Registrations" />
+                <Bar dataKey="capacity" fill="#32343d" radius={[0, 4, 4, 0]} name="Capacity" />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
         </section>
-        <section className="panel pad">
-          <h2 className="panelTitle mb-4">
-            {analysis ? "Students by department" : "Latest registrations"}
+
+        <section className="panel pad" style={{ minHeight: 380 }}>
+          <h2 className="panelTitle mb-2">
+            {analysis ? "Student participation by department" : "Latest registrations"}
           </h2>
-          {analysis
-            ? Array.from(new Set(students.map((s) => s.department))).map(
-                (d) => {
-                  const n = students.filter((s) => s.department === d).length;
-                  return (
-                    <div key={d} className="barRow">
+          <p className="text-sm text-gray-400 mb-4">
+            {analysis ? "Active participants per department" : "Recent team registrations"}
+          </p>
+          <div className="w-full h-72">
+            {analysis ? (
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={deptData} margin={{ top: 5, right: 20, left: 10, bottom: 40 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#2a2e39" />
+                  <XAxis dataKey="department" stroke="#9ca3af" fontSize={11} angle={-25} textAnchor="end" />
+                  <YAxis stroke="#9ca3af" fontSize={12} allowDecimals={false} />
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: "#141821",
+                      border: "1px solid rgba(255,255,255,0.1)",
+                      borderRadius: "8px",
+                      color: "#f4f4f6",
+                    }}
+                  />
+                  <Bar dataKey="students" fill="#a855f7" radius={[4, 4, 0, 0]} name="Students" />
+                </BarChart>
+              </ResponsiveContainer>
+            ) : (
+              <div className="flex flex-col gap-3 mt-2">
+                {filteredRows
+                  .slice()
+                  .sort((a, b) => b.date.localeCompare(a.date))
+                  .slice(0, 5)
+                  .map((r) => (
+                    <div
+                      key={r.id}
+                      className="scanRow p-2 rounded bg-[#0e1117] border border-[rgba(255,255,255,0.06)] flex items-center justify-between"
+                    >
                       <div>
-                        {d}
-                        <small>{n}</small>
+                        <b className="text-white">{r.captain}</b>
+                        <small className="block text-gray-400">
+                          {games.find((g) => g.id === r.gameId)?.name} ·{" "}
+                          {timestamp(r.date)}
+                        </small>
                       </div>
-                      <div className="progress">
-                        <div
-                          style={{ width: (100 * n) / students.length + "%" }}
-                        />
-                      </div>
+                      <StatusBadge value={r.status} />
                     </div>
-                  );
-                },
-              )
-            : rows
-                .slice()
-                .sort((a, b) => b.date.localeCompare(a.date))
-                .slice(0, 5)
-                .map((r) => (
-                  <div key={r.id} className="scanRow">
-                    <div>
-                      <b>{r.captain}</b>
-                      <small>
-                        {games.find((g) => g.id === r.gameId)?.name} ·{" "}
-                        {timestamp(r.date)}
-                      </small>
-                    </div>
-                    <StatusBadge value={r.status} />
-                  </div>
-                ))}
+                  ))}
+              </div>
+            )}
+          </div>
         </section>
       </div>
     </>
